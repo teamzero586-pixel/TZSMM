@@ -7,8 +7,5 @@
   "rewrites": [
     { "source": "/api/cron/order-sync", "destination": "/api/cron/order-sync" },
     { "source": "/(.*)", "destination": "/api/index.js" }
-  ],
-  "crons": [
-    { "path": "/api/cron/order-sync", "schedule": "*/5 * * * *" }
   ]
 }

@@ -2,6 +2,9 @@ const Deposit = require('../models/Deposit');
 const PaymentMethod = require('../models/PaymentMethod');
 const Setting = require('../models/Setting');
 const { ok, fail } = require('../utils/apiResponse');
+const { uploadBufferToCloudinary } = require('../utils/cloudinaryUpload');
+
+const DEPOSIT_PROOF_FOLDER = 'smm-panel/deposit-proofs';
 
 async function listPaymentMethods(req, res) {
   const methods = await PaymentMethod.find({ status: 'active' }).sort({ sort_order: 1 });
@@ -18,8 +21,19 @@ async function createDeposit(req, res) {
   const minDeposit = (await Setting.get('minimum_deposit')) || 0;
   if (amt < minDeposit) return fail(res, `Minimum deposit is ${minDeposit} PKR`);
 
-  const proof = req.file ? `/uploads/${req.file.filename}` : null;
-  if (!proof) return fail(res, 'Payment proof screenshot is required');
+  if (!req.file) return fail(res, 'Payment proof screenshot is required');
+
+  let proof;
+  try {
+    const result = await uploadBufferToCloudinary(req.file.buffer, {
+      folder: DEPOSIT_PROOF_FOLDER,
+      filenamePrefix: `user_${req.user._id}`,
+    });
+    proof = result.secure_url; // permanent HTTPS URL, saved into the existing `proof` field
+  } catch (err) {
+    console.error('[deposit] Cloudinary upload failed:', err.message);
+    return fail(res, 'Failed to upload payment proof. Please try again.', 502);
+  }
 
   const deposit = await Deposit.create({
     user_id: req.user._id,

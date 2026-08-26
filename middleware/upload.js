@@ -1,16 +1,11 @@
 const multer = require('multer');
-const path = require('path');
-const crypto = require('crypto');
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, path.join(__dirname, '..', 'public', 'uploads')),
-  filename: (req, file, cb) => {
-    const unique = crypto.randomBytes(16).toString('hex');
-    cb(null, `${unique}${path.extname(file.originalname)}`);
-  },
-});
+// Files are kept in memory (not written to disk) so the controller can stream
+// them straight to Cloudinary. This also makes uploads work on Vercel, whose
+// serverless filesystem is read-only outside of /tmp.
+const storage = multer.memoryStorage();
 
 function fileFilter(req, file, cb) {
   if (!ALLOWED_TYPES.includes(file.mimetype)) {
@@ -28,11 +23,9 @@ const upload = multer({
 module.exports = upload;
 
 /*
- * NOTE for Vercel deployments:
- * Vercel's serverless filesystem is read-only except for /tmp, and /tmp is not
- * persistent between requests. Disk-based uploads (as configured above) will
- * NOT survive on Vercel. For production on Vercel, swap this storage engine
- * for a cloud object store (e.g. Cloudinary, AWS S3, Vercel Blob) - the rest
- * of the deposit/ticket code only needs a URL string back, so only this file
- * needs to change.
+ * NOTE: this middleware only validates and buffers the file in memory
+ * (req.file.buffer). The actual upload to Cloudinary happens in the
+ * controller that uses this middleware (see utils/cloudinaryUpload.js),
+ * so this file never needs to know about any particular route's storage
+ * folder or naming convention.
  */

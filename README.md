@@ -77,7 +77,8 @@ Profit rules Admin panel → Profit Rules se fully configurable hain.
 ## 8. Order Status Checking Kaise Kaam Karta Hai
 
 - Local/VPS deployment: `node-cron` har 5 minute mein (configurable via `ORDER_STATUS_CRON` in `.env`) active providers ke pending/processing orders ka status provider API se check karta hai aur update karta hai.
-- **Vercel deployment**: chunke serverless functions persistent process nahi rakhte, `node-cron` kaam nahi karega. Iske bajaye `vercel.json` mein Vercel Cron configure hai jo har 5 minute mein `/api/cron/order-sync` endpoint ko hit karta hai — ye hi kaam karta hai jo local cron karta.
+- **Vercel deployment (Hobby plan)**: Vercel Hobby plan par Vercel Cron sirf **daily** schedule allow karta hai, har-5-minute cron sirf Pro plan par milta hai. Is liye ye project Vercel Cron use **nahi** karta — iske bajaye `/api/cron/order-sync` ek normal secured HTTP endpoint hai jisay ek **external scheduler (UptimeRobot)** har 5 minute mein hit karta hai. Endpoint wahi kaam karta hai jo local cron karta (provider se status check, MongoDB update) — bas trigger ka tareeqa alag hai.
+- Endpoint ek MongoDB-based lock use karta hai (`Setting` collection mein `order_sync_lock_until` key) taake agar UptimeRobot pichla request abhi khatam nahi hua tha aur agla bhej de, to **duplicate processing/duplicate refund na ho** — dusra request "already in progress, skipped" bol kar khaali return kar deta hai.
 
 ## 9. Local Server Start Karna
 
@@ -89,7 +90,7 @@ npm start      # production mode
 
 Server `http://localhost:3000` par chalega (ya `.env` mein set PORT par).
 
-## 10. Vercel Par Deploy Karna
+## 10. Vercel Par Deploy Karna (Hobby/Free Plan)
 
 1. Project ko GitHub par push karein (`.env` push mat karein — already `.gitignore` mein hai).
 2. https://vercel.com par New Project → apna GitHub repo import karein.
@@ -98,16 +99,57 @@ Server `http://localhost:3000` par chalega (ya `.env` mein set PORT par).
    - `JWT_SECRET` (koi bhi long random string)
    - `JWT_EXPIRES_IN` (e.g. `7d`)
    - `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD`
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+   - `CRON_SECRET` (naya, long random secret — neeche generate karne ka tareeqa hai)
    - `NODE_ENV=production`
-4. Deploy click karein. Vercel `vercel.json` ko automatically detect karke sab traffic ko `api/index.js` (Express app) par route karega.
+4. Deploy click karein. Vercel `vercel.json` ko automatically detect karke sab traffic ko `api/index.js` (Express app) par route karega. **`vercel.json` mein ab koi `crons` config nahi hai** — is liye Hobby plan par "Hobby accounts are limited to daily cron jobs" wala error nahi aayega.
 5. Deploy hone ke baad, **pehli dafa admin banane ke liye** aapko `npm run seed` ko apne local machine se run karna hoga (usi `.env` MongoDB URI ke against) — kyunki Vercel par seed script khud se run nahi hoti.
-6. Vercel Cron automatically `vercel.json` ke `crons` config se activate ho jayega (Vercel Pro plan required for cron, Hobby plan par limited cron support hai — Vercel docs check karein apne plan ke mutabiq).
 
-### ⚠️ Important: File Uploads on Vercel
+### 🔁 UptimeRobot Se Order Status Sync Setup Karna (Vercel Hobby ke liye)
 
-Deposit proof screenshots is waqt local disk (`public/uploads/`) par save hote hain multer se. **Vercel ka filesystem read-only hai** (sirf `/tmp` likha ja sakta hai, wo bhi request ke baad delete ho jata hai) — is liye disk uploads Vercel par persist nahi honge.
+Chunke Vercel Hobby par har-5-minute cron nahi milta, is project mein `/api/cron/order-sync` ek plain secured HTTP endpoint hai jisay UptimeRobot (ya koi bhi external scheduler) periodically call karega.
 
-Production Vercel deployment ke liye, `middleware/upload.js` ko update karke ek cloud storage (jaise Cloudinary, AWS S3, ya Vercel Blob) use karna hoga. Baqi sara code (deposit controller) sirf ek URL string expect karta hai, is liye sirf `middleware/upload.js` file change karni hogi.
+**Step 1 — `CRON_SECRET` generate karein:**
+```bash
+openssl rand -hex 32
+```
+Is value ko `.env` (local) aur Vercel Environment Variables (production) dono mein `CRON_SECRET` ke naam se add karein. Ye kabhi bhi frontend code ya GitHub mein commit nahi honi chahiye.
+
+**Step 2 — UptimeRobot par monitor banayein:**
+
+| Setting | Value |
+|---|---|
+| Monitor Type | HTTP(s) |
+| Friendly Name | jo bhi naam chahein, e.g. "SMM Panel Order Sync" |
+| URL | `https://MY-VERCEL-DOMAIN.vercel.app/api/cron/order-sync?secret=YOUR_CRON_SECRET` |
+| Monitoring Interval | 5 minutes |
+
+Agar aapke UptimeRobot plan mein **custom HTTP headers** ka option available hai (HTTP(s) monitor → "Advanced" settings), to header-based auth zyada secure hai:
+
+| Header Name | Header Value |
+|---|---|
+| `Authorization` | `Bearer YOUR_CRON_SECRET` |
+
+Is case mein URL mein `?secret=...` add karne ki zaroorat nahi — endpoint dono tareeqe support karta hai (header ya query param, jo bhi available ho). Query param bhi HTTPS ke zariye encrypted travel karta hai, is liye ye bhi safe hai jab tak koi header option na ho.
+
+**Step 3 — Verify karein:**
+- Sahi secret ke bagair request bhejein → `401 Unauthorized` milna chahiye.
+- Sahi secret ke saath request bhejein → `{"success": true, "message": "Order status sync complete"}` (ya agar pehla sync already chal raha ho to "Sync already in progress - skipped") milna chahiye.
+
+Agar `CRON_SECRET` `.env`/Vercel mein set hi na ho, to endpoint **hamesha 401 dega** (fail-closed by design) — koi bhi request public tor par process nahi hogi.
+
+### ✅ File Uploads: Cloudinary (Vercel-compatible)
+
+Deposit proof screenshots ab **Cloudinary** par upload hote hain — `middleware/upload.js` multer ki `memoryStorage` use karta hai (file disk par kabhi save nahi hoti), aur `controllers/depositController.js` buffer ko `utils/cloudinaryUpload.js` ke zariye Cloudinary par stream karta hai. Cloudinary ka returned `secure_url` seedha `Deposit.proof` field mein save hota hai (schema/field change nahi hui).
+
+Required `.env` variables (Vercel Environment Variables mein bhi same add karein):
+```
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+```
+
+Files Cloudinary par `smm-panel/deposit-proofs` folder mein unique names ke saath store hoti hain (kabhi overwrite nahi hoti). Agar Cloudinary upload fail ho jaye to deposit record bilkul create nahi hota — user ko error milta hai aur dobara try karna padta hai.
 
 ---
 
@@ -118,7 +160,7 @@ tzsmmpanel/
 ├── server.js              # local dev entry point
 ├── app.js                 # main Express app (shared)
 ├── api/index.js           # Vercel serverless entry
-├── api/cron/order-sync.js # Vercel Cron endpoint
+├── api/cron/order-sync.js # Secured HTTP endpoint for external scheduler (UptimeRobot) - Vercel Hobby compatible
 ├── vercel.json
 ├── seed.js
 ├── config/database.js
