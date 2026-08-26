@@ -1,0 +1,13 @@
+<%- include('../partials/header') %>
+<section class="section">
+  <div class="container" style="max-width:500px;">
+    <h2>Contact Us</h2>
+    <div class="card mt-16">
+      <% if (settings.support_whatsapp) { %><p>WhatsApp: <%= settings.support_whatsapp %></p><% } %>
+      <% if (settings.support_telegram) { %><p>Telegram: <%= settings.support_telegram %></p><% } %>
+      <% if (settings.support_email) { %><p>Email: <%= settings.support_email %></p><% } %>
+      <p class="text-dim">You can also open a support ticket from your dashboard once logged in.</p>
+    </div>
+  </div>
+</section>
+<%- include('../partials/footer') %>

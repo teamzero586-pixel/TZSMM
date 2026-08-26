@@ -1,0 +1,36 @@
+<%- include('../partials/header') %>
+
+<section class="section">
+  <div class="container" style="max-width:420px;">
+    <div class="card">
+      <h2>Login</h2>
+      <form id="loginForm">
+        <label>Email</label>
+        <input type="email" name="email" required />
+        <label>Password</label>
+        <input type="password" name="password" required />
+        <button type="submit" style="width:100%;margin-top:20px;">Login</button>
+      </form>
+      <p class="text-dim mt-16">
+        <a href="/forgot-password">Forgot password?</a> &middot;
+        <a href="/signup">Create an account</a>
+      </p>
+    </div>
+  </div>
+</section>
+
+<script>
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  try {
+    await api('/auth/login', { method: 'POST', body: Object.fromEntries(form) });
+    toast('Login successful');
+    window.location.href = '/dashboard';
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+</script>
+
+<%- include('../partials/footer') %>

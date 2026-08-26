@@ -1,0 +1,37 @@
+<%- include('../partials/header') %>
+
+<section class="section">
+  <div class="container" style="max-width:420px;">
+    <div class="card">
+      <h2>Forgot Password</h2>
+      <form id="forgotForm">
+        <label>Email</label>
+        <input type="email" name="email" required />
+        <button type="submit" style="width:100%;margin-top:20px;">Send Reset Link</button>
+      </form>
+      <div id="resetInfo" class="text-dim mt-16"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+document.getElementById('forgotForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  try {
+    const data = await api('/auth/forgot-password', { method: 'POST', body: Object.fromEntries(form) });
+    toast('Check the instructions below');
+    if (data.reset_token) {
+      document.getElementById('resetInfo').innerHTML =
+        'Dev mode token (would normally be emailed): <br><a href="/resetpassword?token=' +
+        data.reset_token + '">/resetpassword?token=' + data.reset_token + '</a>';
+    } else {
+      document.getElementById('resetInfo').textContent = 'If that email is registered, a reset link has been sent.';
+    }
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+</script>
+
+<%- include('../partials/footer') %>

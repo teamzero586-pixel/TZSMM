@@ -1,0 +1,35 @@
+<%- include('../partials/header') %>
+<div class="app-layout">
+  <%- include('../partials/admin-nav') %>
+  <main class="content">
+    <div class="flex-between">
+      <h2>API Logs</h2>
+      <select id="directionFilter" style="max-width:200px;">
+        <option value="">All</option><option value="provider">Provider Calls</option><option value="user_api">User API</option>
+      </select>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Direction</th><th>Action</th><th>Success</th><th>Error</th><th>Date</th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="5" class="text-dim">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<script>
+async function load() {
+  const direction = document.getElementById('directionFilter').value;
+  const data = await api(`/admin/api-logs?limit=100${direction ? '&direction=' + direction : ''}`);
+  document.getElementById('tbody').innerHTML = data.logs.map((l) => `
+    <tr>
+      <td>${l.direction}</td><td>${l.action}</td>
+      <td>${l.success ? '✅' : '❌'}</td>
+      <td>${l.error_message || '-'}</td>
+      <td>${fmtDate(l.created_at)}</td>
+    </tr>`).join('') || '<tr><td colspan="5" class="text-dim">No logs yet.</td></tr>';
+}
+document.getElementById('directionFilter').addEventListener('change', load);
+load().catch((err) => toast(err.message, 'error'));
+</script>
+<%- include('../partials/footer') %>

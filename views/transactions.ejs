@@ -1,0 +1,35 @@
+<%- include('partials/header') %>
+
+<div class="app-layout">
+  <%- include('partials/dashboard-nav') %>
+  <main class="content">
+    <h2>Transactions</h2>
+    <div class="card">
+      <table>
+        <thead><tr><th>Type</th><th>Amount</th><th>Balance After</th><th>Description</th><th>Date</th></tr></thead>
+        <tbody id="txBody"><tr><td colspan="5" class="text-dim">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<script>
+(async () => {
+  try {
+    const data = await api('/transactions');
+    const rows = data.transactions.map((t) => `
+      <tr>
+        <td>${t.type}</td>
+        <td style="color:${t.amount >= 0 ? '#22c55e' : '#ef4444'}">${t.amount >= 0 ? '+' : ''}${money(t.amount)}</td>
+        <td>${money(t.balance_after)}</td>
+        <td>${t.description || '-'}</td>
+        <td>${fmtDate(t.created_at)}</td>
+      </tr>`).join('');
+    document.getElementById('txBody').innerHTML = rows || '<tr><td colspan="5" class="text-dim">No transactions yet.</td></tr>';
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+})();
+</script>
+
+<%- include('partials/footer') %>

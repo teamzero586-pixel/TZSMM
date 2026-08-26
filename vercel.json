@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "builds": [
+    { "src": "api/index.js", "use": "@vercel/node" },
+    { "src": "api/cron/order-sync.js", "use": "@vercel/node" }
+  ],
+  "rewrites": [
+    { "source": "/api/cron/order-sync", "destination": "/api/cron/order-sync" },
+    { "source": "/(.*)", "destination": "/api/index.js" }
+  ],
+  "crons": [
+    { "path": "/api/cron/order-sync", "schedule": "*/5 * * * *" }
+  ]
+}

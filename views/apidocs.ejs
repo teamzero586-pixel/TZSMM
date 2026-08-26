@@ -1,0 +1,47 @@
+<%- include('partials/header') %>
+
+<div class="app-layout">
+  <%- include('partials/dashboard-nav') %>
+  <main class="content">
+    <h2>API</h2>
+    <div class="card">
+      <label>Your API Key</label>
+      <input type="text" id="apiKeyField" readonly />
+      <p class="text-dim mt-16">Keep this key secret. Anyone with this key can place orders on your behalf.</p>
+    </div>
+
+    <div class="card mt-16">
+      <h3>Endpoint</h3>
+      <p><code>POST /api/v1</code></p>
+
+      <h3>Actions</h3>
+      <table>
+        <thead><tr><th>Action</th><th>Parameters</th></tr></thead>
+        <tbody>
+          <tr><td>services</td><td>key</td></tr>
+          <tr><td>add</td><td>key, service, link, quantity</td></tr>
+          <tr><td>status</td><td>key, order</td></tr>
+          <tr><td>balance</td><td>key</td></tr>
+        </tbody>
+      </table>
+
+      <h3 class="mt-16">Example</h3>
+      <pre style="background:var(--bg-card-2);padding:14px;border-radius:8px;overflow-x:auto;">curl -X POST https://yourdomain.com/api/v1 \
+  -H "Content-Type: application/json" \
+  -d '{"key":"YOUR_API_KEY","action":"balance"}'</pre>
+    </div>
+  </main>
+</div>
+
+<script>
+(async () => {
+  try {
+    const data = await api('/profile');
+    document.getElementById('apiKeyField').value = data.user.api_key;
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+})();
+</script>
+
+<%- include('partials/footer') %>

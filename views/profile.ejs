@@ -1,0 +1,67 @@
+<%- include('partials/header') %>
+
+<div class="app-layout">
+  <%- include('partials/dashboard-nav') %>
+  <main class="content">
+    <h2>Profile</h2>
+
+    <div class="card">
+      <h3>Account Info</h3>
+      <form id="profileForm">
+        <label>Name</label>
+        <input type="text" name="name" id="nameField" required />
+        <label>Email</label>
+        <input type="email" name="email" id="emailField" required />
+        <button type="submit" style="margin-top:16px;">Save Changes</button>
+      </form>
+    </div>
+
+    <div class="card mt-16">
+      <h3>Change Password</h3>
+      <form id="passwordForm">
+        <label>Current Password</label>
+        <input type="password" name="current_password" required />
+        <label>New Password</label>
+        <input type="password" name="new_password" minlength="6" required />
+        <button type="submit" style="margin-top:16px;">Update Password</button>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script>
+(async () => {
+  try {
+    const data = await api('/profile');
+    document.getElementById('nameField').value = data.user.name;
+    document.getElementById('emailField').value = data.user.email;
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+})();
+
+document.getElementById('profileForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  try {
+    await api('/profile', { method: 'PUT', body: Object.fromEntries(form) });
+    toast('Profile updated');
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  try {
+    await api('/profile/password', { method: 'PUT', body: Object.fromEntries(form) });
+    toast('Password updated');
+    e.target.reset();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+</script>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,81 @@
+<%- include('../partials/header') %>
+<div class="app-layout">
+  <%- include('../partials/admin-nav') %>
+  <main class="content">
+    <div class="flex-between"><h2>Manage Providers</h2><button id="addBtn">+ Add Provider</button></div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Name</th><th>API URL</th><th>Currency</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="5" class="text-dim">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="modal" style="display:none;">
+  <div class="modal">
+    <h3 id="modalTitle">Add Provider</h3>
+    <form id="provForm">
+      <input type="hidden" name="id" />
+      <label>Name</label><input type="text" name="name" required />
+      <label>API URL</label><input type="text" name="api_url" required placeholder="https://provider.com/api/v2" />
+      <label>API Key <span class="text-dim">(leave blank to keep existing when editing)</span></label>
+      <input type="text" name="api_key" />
+      <label>Currency</label><input type="text" name="currency" value="USD" />
+      <label>Status</label><select name="status"><option value="active">Active</option><option value="inactive">Inactive</option></select>
+      <div class="flex mt-16"><button type="submit">Save</button><button type="button" class="btn-secondary" id="closeModal">Cancel</button></div>
+    </form>
+  </div>
+</div>
+
+<script>
+let providers = [];
+async function load() {
+  const data = await api('/admin/providers');
+  providers = data.providers;
+  document.getElementById('tbody').innerHTML = providers.map((p) => `
+    <tr><td>${p.name}</td><td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.api_url}</td><td>${p.currency}</td><td>${badge(p.status)}</td>
+    <td><button class="btn-sm" onclick="checkBalance('${p._id}')">Balance</button> <button class="btn-sm" onclick="openEdit('${p._id}')">Edit</button> <button class="btn-sm btn-danger" onclick="del('${p._id}')">Delete</button></td></tr>
+  `).join('') || '<tr><td colspan="5" class="text-dim">No providers yet.</td></tr>';
+}
+document.getElementById('addBtn').addEventListener('click', () => {
+  document.getElementById('modalTitle').textContent = 'Add Provider';
+  document.getElementById('provForm').reset();
+  document.getElementById('provForm').id.value = '';
+  document.getElementById('modal').style.display = 'flex';
+});
+window.openEdit = function (id) {
+  const p = providers.find((x) => x._id === id);
+  const form = document.getElementById('provForm');
+  document.getElementById('modalTitle').textContent = 'Edit Provider';
+  form.id.value = p._id; form.name.value = p.name; form.api_url.value = p.api_url;
+  form.api_key.value = ''; form.currency.value = p.currency; form.status.value = p.status;
+  document.getElementById('modal').style.display = 'flex';
+};
+window.del = async function (id) {
+  if (!confirm('Delete this provider?')) return;
+  try { await api(`/admin/providers/${id}`, { method: 'DELETE' }); toast('Deleted'); await load(); }
+  catch (err) { toast(err.message, 'error'); }
+};
+window.checkBalance = async function (id) {
+  try { const data = await api(`/admin/providers/${id}/balance`); toast('Balance: ' + JSON.stringify(data.balance)); }
+  catch (err) { toast(err.message, 'error'); }
+};
+document.getElementById('closeModal').addEventListener('click', () => document.getElementById('modal').style.display = 'none');
+document.getElementById('provForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  const body = Object.fromEntries(form);
+  const id = body.id; delete body.id;
+  if (!body.api_key) delete body.api_key;
+  try {
+    if (id) await api(`/admin/providers/${id}`, { method: 'PUT', body });
+    else await api('/admin/providers', { method: 'POST', body });
+    toast('Saved');
+    document.getElementById('modal').style.display = 'none';
+    await load();
+  } catch (err) { toast(err.message, 'error'); }
+});
+load().catch((err) => toast(err.message, 'error'));
+</script>
+<%- include('../partials/footer') %>

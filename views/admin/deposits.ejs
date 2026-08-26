@@ -1,0 +1,51 @@
+<%- include('../partials/header') %>
+<div class="app-layout">
+  <%- include('../partials/admin-nav') %>
+  <main class="content">
+    <div class="flex-between">
+      <h2>Manage Deposits</h2>
+      <select id="statusFilter" style="max-width:200px;">
+        <option value="pending">Pending</option><option value="">All</option>
+        <option value="approved">Approved</option><option value="rejected">Rejected</option>
+      </select>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>User</th><th>Method</th><th>Amount</th><th>Proof</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="7" class="text-dim">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<script>
+async function load() {
+  const status = document.getElementById('statusFilter').value;
+  const data = await api(`/admin/deposits?limit=100${status ? '&status=' + status : ''}`);
+  document.getElementById('tbody').innerHTML = data.deposits.map((d) => `
+    <tr>
+      <td>${d.user_id ? d.user_id.name : '-'}</td>
+      <td>${d.method}</td>
+      <td>${money(d.amount)}</td>
+      <td>${d.proof ? `<a href="${d.proof}" target="_blank">View</a>` : '-'}</td>
+      <td>${badge(d.status)}</td>
+      <td>${fmtDate(d.created_at)}</td>
+      <td>${d.status === 'pending' ? `
+        <button class="btn-sm" onclick="approve('${d._id}')">Approve</button>
+        <button class="btn-sm btn-danger" onclick="reject('${d._id}')">Reject</button>` : '-'}</td>
+    </tr>`).join('') || '<tr><td colspan="7" class="text-dim">No deposits found.</td></tr>';
+}
+window.approve = async function (id) {
+  if (!confirm('Approve this deposit and credit the user balance?')) return;
+  try { await api(`/admin/deposits/${id}/approve`, { method: 'POST', body: {} }); toast('Deposit approved'); await load(); }
+  catch (err) { toast(err.message, 'error'); }
+};
+window.reject = async function (id) {
+  if (!confirm('Reject this deposit?')) return;
+  try { await api(`/admin/deposits/${id}/reject`, { method: 'POST', body: {} }); toast('Deposit rejected'); await load(); }
+  catch (err) { toast(err.message, 'error'); }
+};
+document.getElementById('statusFilter').addEventListener('change', load);
+load().catch((err) => toast(err.message, 'error'));
+</script>
+<%- include('../partials/footer') %>

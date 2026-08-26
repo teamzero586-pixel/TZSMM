@@ -1,0 +1,98 @@
+<%- include('partials/header') %>
+
+<div class="app-layout">
+  <%- include('partials/dashboard-nav') %>
+  <main class="content">
+    <h2>New Order</h2>
+    <div class="card" style="max-width:560px;">
+      <form id="orderForm">
+        <label>Category</label>
+        <select id="categorySelect" required></select>
+
+        <label>Service</label>
+        <select id="serviceSelect" required></select>
+
+        <div id="serviceDesc" class="text-dim mt-16" style="white-space:pre-wrap;"></div>
+
+        <label>Link</label>
+        <input type="text" id="linkInput" placeholder="https://..." required />
+
+        <label>Quantity</label>
+        <input type="number" id="quantityInput" required />
+        <div class="text-dim" id="minMaxHint" style="font-size:12px;margin-top:4px;"></div>
+
+        <label>Charge</label>
+        <input type="text" id="chargeDisplay" readonly value="PKR 0.00" />
+
+        <button type="submit" style="width:100%;margin-top:20px;">Submit Order</button>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script>
+let categories = [];
+let services = [];
+
+function renderServiceOptions(categoryId) {
+  const select = document.getElementById('serviceSelect');
+  const filtered = services.filter((s) => s.category_id === categoryId);
+  select.innerHTML = filtered.map((s) => `<option value="${s.id}">${s.name} - PKR ${s.rate}/1000</option>`).join('');
+  updateServiceDetails();
+}
+
+function updateServiceDetails() {
+  const serviceId = document.getElementById('serviceSelect').value;
+  const service = services.find((s) => s.id === serviceId);
+  if (!service) return;
+  document.getElementById('serviceDesc').textContent = service.description || '';
+  document.getElementById('minMaxHint').textContent = `Min: ${service.min} - Max: ${service.max}`;
+  document.getElementById('quantityInput').min = service.min;
+  document.getElementById('quantityInput').max = service.max;
+  updateCharge();
+}
+
+function updateCharge() {
+  const serviceId = document.getElementById('serviceSelect').value;
+  const service = services.find((s) => s.id === serviceId);
+  const qty = parseInt(document.getElementById('quantityInput').value, 10) || 0;
+  if (!service) return;
+  const charge = (service.rate / 1000) * qty;
+  document.getElementById('chargeDisplay').value = money(charge);
+}
+
+(async () => {
+  try {
+    const catData = await api('/categories');
+    const svcData = await api('/services');
+    categories = catData.categories;
+    services = svcData.services;
+
+    const categorySelect = document.getElementById('categorySelect');
+    categorySelect.innerHTML = categories.map((c) => `<option value="${c._id}">${c.name}</option>`).join('');
+    if (categories.length) renderServiceOptions(categories[0]._id);
+
+    categorySelect.addEventListener('change', (e) => renderServiceOptions(e.target.value));
+    document.getElementById('serviceSelect').addEventListener('change', updateServiceDetails);
+    document.getElementById('quantityInput').addEventListener('input', updateCharge);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+})();
+
+document.getElementById('orderForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const service_id = document.getElementById('serviceSelect').value;
+  const link = document.getElementById('linkInput').value;
+  const quantity = document.getElementById('quantityInput').value;
+  try {
+    await api('/orders', { method: 'POST', body: { service_id, link, quantity } });
+    toast('Order placed successfully!');
+    window.location.href = '/orders';
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+</script>
+
+<%- include('partials/footer') %>

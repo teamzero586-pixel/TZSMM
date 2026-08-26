@@ -1,0 +1,137 @@
+<%- include('../partials/header') %>
+<div class="app-layout">
+  <%- include('../partials/admin-nav') %>
+  <main class="content">
+    <div class="flex-between"><h2>Manage Services</h2><button id="addBtn">+ Add Service</button></div>
+
+    <div class="card mt-16">
+      <h3>Sync From Provider</h3>
+      <div class="flex">
+        <select id="providerSelect" style="max-width:220px;"></select>
+        <select id="defaultCategorySelect" style="max-width:220px;"></select>
+        <button id="syncBtn">Sync Services</button>
+      </div>
+      <p class="text-dim mt-16">New services import as <strong>inactive</strong> with auto-calculated PKR pricing - review and activate them below.</p>
+    </div>
+
+    <div class="card mt-16">
+      <table>
+        <thead><tr><th>Name</th><th>Category</th><th>Rate/1000</th><th>Min/Max</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="6" class="text-dim">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="modal" style="display:none;">
+  <div class="modal">
+    <h3 id="modalTitle">Add Service</h3>
+    <form id="svcForm">
+      <input type="hidden" name="id" />
+      <label>Name</label><input type="text" name="name" required />
+      <label>Category</label><select name="category_id" id="catSelect" required></select>
+      <label>Service Type</label>
+      <select name="service_type">
+        <option>followers</option><option>likes</option><option>views</option><option>comments</option>
+        <option>shares</option><option>saves</option><option>subscribers</option><option>reactions</option><option>other</option>
+      </select>
+      <label>Provider Cost Rate (per 1000, PKR) - leave blank if no provider</label>
+      <input type="number" step="0.0001" name="provider_cost_rate" />
+      <label>Customer Rate (per 1000, PKR) - leave blank to auto-calculate from cost</label>
+      <input type="number" step="0.0001" name="rate" />
+      <label>Min</label><input type="number" name="min" value="10" required />
+      <label>Max</label><input type="number" name="max" value="100000" required />
+      <label>Description</label><textarea name="description" rows="3"></textarea>
+      <label>Status</label>
+      <select name="status"><option value="active">Active</option><option value="inactive">Inactive</option></select>
+      <div class="flex mt-16"><button type="submit">Save</button><button type="button" class="btn-secondary" id="closeModal">Cancel</button></div>
+    </form>
+  </div>
+</div>
+
+<script>
+let services = [], categories = [], providers = [];
+
+async function loadAll() {
+  const [svc, cat, prov] = await Promise.all([
+    api('/admin/services?limit=200'), api('/admin/categories'), api('/admin/providers'),
+  ]);
+  services = svc.services; categories = cat.categories; providers = prov.providers;
+
+  document.getElementById('catSelect').innerHTML = categories.map((c) => `<option value="${c._id}">${c.name}</option>`).join('');
+  document.getElementById('defaultCategorySelect').innerHTML = categories.map((c) => `<option value="${c._id}">${c.name}</option>`).join('');
+  document.getElementById('providerSelect').innerHTML = providers.map((p) => `<option value="${p._id}">${p.name}</option>`).join('');
+  render();
+}
+
+function render() {
+  document.getElementById('tbody').innerHTML = services.map((s) => `
+    <tr>
+      <td>${s.name}</td><td>${s.category_id ? s.category_id.name : '-'}</td><td>${s.rate}</td>
+      <td>${s.min} / ${s.max}</td><td>${badge(s.status)}</td>
+      <td><button class="btn-sm" onclick="openEdit('${s._id}')">Edit</button> <button class="btn-sm btn-danger" onclick="del('${s._id}')">Delete</button></td>
+    </tr>`).join('') || '<tr><td colspan="6" class="text-dim">No services yet.</td></tr>';
+}
+
+document.getElementById('addBtn').addEventListener('click', () => {
+  document.getElementById('modalTitle').textContent = 'Add Service';
+  document.getElementById('svcForm').reset();
+  document.getElementById('svcForm').id.value = '';
+  document.getElementById('modal').style.display = 'flex';
+});
+
+window.openEdit = function (id) {
+  const s = services.find((x) => x._id === id);
+  const form = document.getElementById('svcForm');
+  document.getElementById('modalTitle').textContent = 'Edit Service';
+  form.id.value = s._id;
+  form.name.value = s.name;
+  form.category_id.value = s.category_id ? s.category_id._id : '';
+  form.service_type.value = s.service_type;
+  form.provider_cost_rate.value = s.provider_cost_rate || '';
+  form.rate.value = s.rate;
+  form.min.value = s.min;
+  form.max.value = s.max;
+  form.description.value = s.description || '';
+  form.status.value = s.status;
+  document.getElementById('modal').style.display = 'flex';
+};
+
+window.del = async function (id) {
+  if (!confirm('Delete this service?')) return;
+  try { await api(`/admin/services/${id}`, { method: 'DELETE' }); toast('Deleted'); await loadAll(); }
+  catch (err) { toast(err.message, 'error'); }
+};
+
+document.getElementById('closeModal').addEventListener('click', () => document.getElementById('modal').style.display = 'none');
+
+document.getElementById('svcForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  const body = Object.fromEntries(form);
+  const id = body.id; delete body.id;
+  if (!body.rate) delete body.rate;
+  if (!body.provider_cost_rate) delete body.provider_cost_rate;
+  try {
+    if (id) await api(`/admin/services/${id}`, { method: 'PUT', body });
+    else await api('/admin/services', { method: 'POST', body });
+    toast('Saved');
+    document.getElementById('modal').style.display = 'none';
+    await loadAll();
+  } catch (err) { toast(err.message, 'error'); }
+});
+
+document.getElementById('syncBtn').addEventListener('click', async () => {
+  const providerId = document.getElementById('providerSelect').value;
+  const defaultCategoryId = document.getElementById('defaultCategorySelect').value;
+  if (!providerId || !defaultCategoryId) return toast('Select a provider and default category', 'error');
+  try {
+    const data = await api(`/admin/services/sync/${providerId}`, { method: 'POST', body: { default_category_id: defaultCategoryId } });
+    toast(`Sync complete: ${data.created} created, ${data.updated} updated`);
+    await loadAll();
+  } catch (err) { toast(err.message, 'error'); }
+});
+
+loadAll().catch((err) => toast(err.message, 'error'));
+</script>
+<%- include('../partials/footer') %>

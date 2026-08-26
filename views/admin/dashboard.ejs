@@ -1,0 +1,35 @@
+<%- include('../partials/header') %>
+<div class="app-layout">
+  <%- include('../partials/admin-nav') %>
+  <main class="content">
+    <h2>Admin Dashboard</h2>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="label">Total Users</div><div class="value" id="s_users">-</div></div>
+      <div class="stat-card"><div class="label">Total Orders</div><div class="value" id="s_orders">-</div></div>
+      <div class="stat-card"><div class="label">Pending Orders</div><div class="value" id="s_pending">-</div></div>
+      <div class="stat-card"><div class="label">Completed Orders</div><div class="value" id="s_completed">-</div></div>
+      <div class="stat-card"><div class="label">Cancelled/Refunded</div><div class="value" id="s_cancelled">-</div></div>
+      <div class="stat-card"><div class="label">Total Deposits</div><div class="value" id="s_deposits">-</div></div>
+      <div class="stat-card accent"><div class="label">Revenue</div><div class="value" id="s_revenue">-</div></div>
+      <div class="stat-card"><div class="label">Provider Cost</div><div class="value" id="s_cost">-</div></div>
+      <div class="stat-card accent"><div class="label">Profit</div><div class="value" id="s_profit">-</div></div>
+    </div>
+  </main>
+</div>
+<script>
+(async () => {
+  try {
+    const d = await api('/admin/dashboard');
+    s_users.textContent = d.total_users;
+    s_orders.textContent = d.total_orders;
+    s_pending.textContent = d.pending_orders;
+    s_completed.textContent = d.completed_orders;
+    s_cancelled.textContent = d.cancelled_refunded_orders;
+    s_deposits.textContent = money(d.total_deposits);
+    s_revenue.textContent = money(d.revenue);
+    s_cost.textContent = money(d.provider_cost);
+    s_profit.textContent = money(d.profit);
+  } catch (err) { toast(err.message, 'error'); }
+})();
+</script>
+<%- include('../partials/footer') %>

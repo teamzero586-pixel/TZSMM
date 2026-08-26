@@ -1,0 +1,86 @@
+<%- include('partials/header') %>
+
+<div class="app-layout">
+  <%- include('partials/dashboard-nav') %>
+  <main class="content">
+    <h2>Add Funds</h2>
+    <div class="card" style="max-width:560px;">
+      <form id="depositForm">
+        <label>Payment Method</label>
+        <select name="method" id="methodSelect" required></select>
+        <div id="methodInstructions" class="text-dim mt-16"></div>
+
+        <label>Amount (PKR)</label>
+        <input type="number" name="amount" min="1" step="0.01" required />
+
+        <label>Transaction ID (optional)</label>
+        <input type="text" name="transaction_id" />
+
+        <label>Payment Proof Screenshot</label>
+        <input type="file" name="proof" accept="image/*" required />
+
+        <button type="submit" style="width:100%;margin-top:20px;">Submit Deposit</button>
+      </form>
+    </div>
+
+    <div class="card mt-16">
+      <h3>Deposit History</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
+        <tbody id="depositsBody"><tr><td colspan="4" class="text-dim">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<script>
+let methods = [];
+
+async function loadMethods() {
+  const data = await api('/payment-methods');
+  methods = data.methods;
+  const select = document.getElementById('methodSelect');
+  select.innerHTML = methods.map((m) => `<option value="${m.name}">${m.name}</option>`).join('');
+  showInstructions();
+  select.addEventListener('change', showInstructions);
+}
+
+function showInstructions() {
+  const selected = methods.find((m) => m.name === document.getElementById('methodSelect').value);
+  const el = document.getElementById('methodInstructions');
+  if (!selected) { el.textContent = ''; return; }
+  el.innerHTML = `<strong>${selected.account_name || ''}</strong> ${selected.account_number || ''}<br>${selected.instructions || ''}`;
+}
+
+async function loadDeposits() {
+  const data = await api('/deposits');
+  const rows = data.deposits.map((d) => `
+    <tr><td>${d.method}</td><td>${money(d.amount)}</td><td>${badge(d.status)}</td><td>${fmtDate(d.created_at)}</td></tr>
+  `).join('');
+  document.getElementById('depositsBody').innerHTML = rows || '<tr><td colspan="4" class="text-dim">No deposits yet.</td></tr>';
+}
+
+(async () => {
+  try {
+    await loadMethods();
+    await loadDeposits();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+})();
+
+document.getElementById('depositForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const formData = new FormData(e.target);
+  try {
+    await api('/deposits', { method: 'POST', body: formData, isForm: true });
+    toast('Deposit submitted! Awaiting admin approval.');
+    e.target.reset();
+    await loadDeposits();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+</script>
+
+<%- include('partials/footer') %>

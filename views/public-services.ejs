@@ -1,0 +1,42 @@
+<%- include('partials/header') %>
+
+<section class="section">
+  <div class="container">
+    <h2>Services & Pricing</h2>
+    <input type="text" id="searchBox" placeholder="Search services..." style="max-width:320px;margin-bottom:20px;" />
+    <div class="card">
+      <table>
+        <thead><tr><th>ID</th><th>Name</th><th>Rate / 1000 (PKR)</th><th>Min</th><th>Max</th></tr></thead>
+        <tbody id="svcBody"><tr><td colspan="5" class="text-dim">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<script>
+let allServices = [];
+
+function render(list) {
+  const rows = list.map((s) => `
+    <tr><td>${s.id.slice(-5)}</td><td>${s.name}</td><td>${s.rate}</td><td>${s.min}</td><td>${s.max}</td></tr>
+  `).join('');
+  document.getElementById('svcBody').innerHTML = rows || '<tr><td colspan="5" class="text-dim">No services found.</td></tr>';
+}
+
+(async () => {
+  try {
+    const data = await api('/services');
+    allServices = data.services;
+    render(allServices);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+})();
+
+document.getElementById('searchBox').addEventListener('input', (e) => {
+  const q = e.target.value.toLowerCase();
+  render(allServices.filter((s) => s.name.toLowerCase().includes(q)));
+});
+</script>
+
+<%- include('partials/footer') %>

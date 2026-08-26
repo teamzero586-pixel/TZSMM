@@ -1,0 +1,57 @@
+<%- include('../partials/header') %>
+<div class="app-layout">
+  <%- include('../partials/admin-nav') %>
+  <main class="content">
+    <h2>Site Settings</h2>
+    <div class="card" style="max-width:560px;">
+      <form id="settingsForm">
+        <label>Site Name</label><input type="text" name="site_name" />
+        <label>Site Description</label><input type="text" name="site_description" />
+        <label>Support WhatsApp</label><input type="text" name="support_whatsapp" />
+        <label>Support Telegram</label><input type="text" name="support_telegram" />
+        <label>Support Email</label><input type="text" name="support_email" />
+        <label>Minimum Deposit (PKR)</label><input type="number" name="minimum_deposit" />
+        <label>Minimum Order</label><input type="number" name="minimum_order" />
+        <label class="flex"><input type="checkbox" name="registration_enabled" style="width:auto;" /> Registration Enabled</label>
+        <label class="flex"><input type="checkbox" name="new_order_enabled" style="width:auto;" /> New Orders Enabled</label>
+        <label class="flex"><input type="checkbox" name="maintenance_mode" style="width:auto;" /> Maintenance Mode</label>
+        <button type="submit" style="margin-top:20px;">Save Settings</button>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script>
+(async () => {
+  const data = await api('/admin/settings');
+  const form = document.getElementById('settingsForm');
+  for (const key in data.settings) {
+    if (form[key]) {
+      if (form[key].type === 'checkbox') form[key].checked = !!data.settings[key];
+      else form[key].value = data.settings[key];
+    }
+  }
+})();
+
+document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const body = {
+    site_name: form.site_name.value,
+    site_description: form.site_description.value,
+    support_whatsapp: form.support_whatsapp.value,
+    support_telegram: form.support_telegram.value,
+    support_email: form.support_email.value,
+    minimum_deposit: parseFloat(form.minimum_deposit.value) || 0,
+    minimum_order: parseFloat(form.minimum_order.value) || 0,
+    registration_enabled: form.registration_enabled.checked,
+    new_order_enabled: form.new_order_enabled.checked,
+    maintenance_mode: form.maintenance_mode.checked,
+  };
+  try {
+    await api('/admin/settings', { method: 'PUT', body });
+    toast('Settings saved');
+  } catch (err) { toast(err.message, 'error'); }
+});
+</script>
+<%- include('../partials/footer') %>

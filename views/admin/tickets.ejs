@@ -1,0 +1,73 @@
+<%- include('../partials/header') %>
+<div class="app-layout">
+  <%- include('../partials/admin-nav') %>
+  <main class="content">
+    <h2>Support Tickets</h2>
+    <div class="card">
+      <table>
+        <thead><tr><th>User</th><th>Subject</th><th>Status</th><th>Priority</th><th>Updated</th><th></th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="6" class="text-dim">Loading...</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="card mt-16" id="detailCard" style="display:none;">
+      <h3 id="detailSubject"></h3>
+      <div id="messagesArea"></div>
+      <form id="replyForm" class="mt-16">
+        <textarea name="message" rows="3" required placeholder="Type your reply..."></textarea>
+        <button type="submit" style="margin-top:10px;">Reply</button>
+        <button type="button" id="closeTicketBtn" class="btn-secondary" style="margin-top:10px;">Mark Closed</button>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script>
+let currentTicketId = null;
+
+async function load() {
+  const data = await api('/admin/tickets');
+  document.getElementById('tbody').innerHTML = data.tickets.map((t) => `
+    <tr>
+      <td>${t.user_id ? t.user_id.name : '-'}</td><td>${t.subject}</td><td>${badge(t.status)}</td><td>${t.priority}</td>
+      <td>${fmtDate(t.updated_at)}</td>
+      <td><button class="btn-sm" onclick="openTicket('${t._id}')">View</button></td>
+    </tr>`).join('') || '<tr><td colspan="6" class="text-dim">No tickets yet.</td></tr>';
+}
+
+window.openTicket = async function (id) {
+  currentTicketId = id;
+  const data = await api(`/admin/tickets/${id}`);
+  document.getElementById('detailCard').style.display = 'block';
+  document.getElementById('detailSubject').textContent = data.ticket.subject;
+  document.getElementById('messagesArea').innerHTML = data.messages.map((m) => `
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+      <div class="text-dim" style="font-size:12px;">${m.user_id ? m.user_id.name : ''} - ${fmtDate(m.created_at)}</div>
+      <div>${m.message}</div>
+    </div>`).join('');
+};
+
+document.getElementById('replyForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!currentTicketId) return;
+  const form = new FormData(e.target);
+  try {
+    await api(`/admin/tickets/${currentTicketId}/messages`, { method: 'POST', body: Object.fromEntries(form) });
+    e.target.reset();
+    await openTicket(currentTicketId);
+    await load();
+  } catch (err) { toast(err.message, 'error'); }
+});
+
+document.getElementById('closeTicketBtn').addEventListener('click', async () => {
+  if (!currentTicketId) return;
+  try {
+    await api(`/admin/tickets/${currentTicketId}`, { method: 'PUT', body: { status: 'closed' } });
+    toast('Ticket closed');
+    await load();
+  } catch (err) { toast(err.message, 'error'); }
+});
+
+load().catch((err) => toast(err.message, 'error'));
+</script>
+<%- include('../partials/footer') %>

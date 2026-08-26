@@ -1,0 +1,35 @@
+<%- include('../partials/header') %>
+
+<section class="section">
+  <div class="container" style="max-width:420px;">
+    <div class="card">
+      <h2>Reset Password</h2>
+      <form id="resetForm">
+        <label>Reset Token</label>
+        <input type="text" name="token" id="tokenField" required />
+        <label>New Password</label>
+        <input type="password" name="password" minlength="6" required />
+        <button type="submit" style="width:100%;margin-top:20px;">Reset Password</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<script>
+const params = new URLSearchParams(window.location.search);
+if (params.get('token')) document.getElementById('tokenField').value = params.get('token');
+
+document.getElementById('resetForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  try {
+    await api('/auth/reset-password', { method: 'POST', body: Object.fromEntries(form) });
+    toast('Password reset! Please login.');
+    window.location.href = '/login';
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+</script>
+
+<%- include('../partials/footer') %>

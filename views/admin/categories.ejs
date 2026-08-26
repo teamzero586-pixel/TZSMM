@@ -1,0 +1,72 @@
+<%- include('../partials/header') %>
+<div class="app-layout">
+  <%- include('../partials/admin-nav') %>
+  <main class="content">
+    <div class="flex-between"><h2>Manage Categories</h2><button id="addBtn">+ Add Category</button></div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Name</th><th>Sort Order</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="4" class="text-dim">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="modal" style="display:none;">
+  <div class="modal">
+    <h3 id="modalTitle">Add Category</h3>
+    <form id="catForm">
+      <input type="hidden" name="id" />
+      <label>Name</label><input type="text" name="name" required />
+      <label>Sort Order</label><input type="number" name="sort_order" value="0" />
+      <label>Status</label><select name="status"><option value="active">Active</option><option value="inactive">Inactive</option></select>
+      <div class="flex mt-16"><button type="submit">Save</button><button type="button" class="btn-secondary" id="closeModal">Cancel</button></div>
+    </form>
+  </div>
+</div>
+
+<script>
+let categories = [];
+async function load() {
+  const data = await api('/admin/categories');
+  categories = data.categories;
+  document.getElementById('tbody').innerHTML = categories.map((c) => `
+    <tr><td>${c.name}</td><td>${c.sort_order}</td><td>${badge(c.status)}</td>
+    <td><button class="btn-sm" onclick="openEdit('${c._id}')">Edit</button> <button class="btn-sm btn-danger" onclick="del('${c._id}')">Delete</button></td></tr>
+  `).join('') || '<tr><td colspan="4" class="text-dim">No categories yet.</td></tr>';
+}
+document.getElementById('addBtn').addEventListener('click', () => {
+  document.getElementById('modalTitle').textContent = 'Add Category';
+  document.getElementById('catForm').reset();
+  document.getElementById('catForm').id.value = '';
+  document.getElementById('modal').style.display = 'flex';
+});
+window.openEdit = function (id) {
+  const c = categories.find((x) => x._id === id);
+  const form = document.getElementById('catForm');
+  document.getElementById('modalTitle').textContent = 'Edit Category';
+  form.id.value = c._id; form.name.value = c.name; form.sort_order.value = c.sort_order; form.status.value = c.status;
+  document.getElementById('modal').style.display = 'flex';
+};
+window.del = async function (id) {
+  if (!confirm('Delete this category?')) return;
+  try { await api(`/admin/categories/${id}`, { method: 'DELETE' }); toast('Deleted'); await load(); }
+  catch (err) { toast(err.message, 'error'); }
+};
+document.getElementById('closeModal').addEventListener('click', () => document.getElementById('modal').style.display = 'none');
+document.getElementById('catForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  const body = Object.fromEntries(form);
+  const id = body.id; delete body.id;
+  try {
+    if (id) await api(`/admin/categories/${id}`, { method: 'PUT', body });
+    else await api('/admin/categories', { method: 'POST', body });
+    toast('Saved');
+    document.getElementById('modal').style.display = 'none';
+    await load();
+  } catch (err) { toast(err.message, 'error'); }
+});
+load().catch((err) => toast(err.message, 'error'));
+</script>
+<%- include('../partials/footer') %>

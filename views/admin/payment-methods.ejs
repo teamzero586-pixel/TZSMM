@@ -1,0 +1,77 @@
+<%- include('../partials/header') %>
+<div class="app-layout">
+  <%- include('../partials/admin-nav') %>
+  <main class="content">
+    <div class="flex-between"><h2>Payment Methods</h2><button id="addBtn">+ Add Method</button></div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Name</th><th>Account</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="4" class="text-dim">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<div class="modal-overlay" id="modal" style="display:none;">
+  <div class="modal">
+    <h3 id="modalTitle">Add Payment Method</h3>
+    <form id="pmForm">
+      <input type="hidden" name="id" />
+      <label>Name (e.g. Easypaisa, JazzCash, NayaPay, Bank Transfer)</label><input type="text" name="name" required />
+      <label>Account Name</label><input type="text" name="account_name" />
+      <label>Account Number</label><input type="text" name="account_number" />
+      <label>Instructions</label><textarea name="instructions" rows="3"></textarea>
+      <label>Sort Order</label><input type="number" name="sort_order" value="0" />
+      <label>Status</label><select name="status"><option value="active">Active</option><option value="inactive">Inactive</option></select>
+      <div class="flex mt-16"><button type="submit">Save</button><button type="button" class="btn-secondary" id="closeModal">Cancel</button></div>
+    </form>
+  </div>
+</div>
+
+<script>
+let methods = [];
+async function load() {
+  const data = await api('/admin/payment-methods');
+  methods = data.methods;
+  document.getElementById('tbody').innerHTML = methods.map((m) => `
+    <tr><td>${m.name}</td><td>${m.account_name || ''} ${m.account_number || ''}</td><td>${badge(m.status)}</td>
+    <td><button class="btn-sm" onclick="openEdit('${m._id}')">Edit</button> <button class="btn-sm btn-danger" onclick="del('${m._id}')">Delete</button></td></tr>
+  `).join('') || '<tr><td colspan="4" class="text-dim">No payment methods yet.</td></tr>';
+}
+document.getElementById('addBtn').addEventListener('click', () => {
+  document.getElementById('modalTitle').textContent = 'Add Payment Method';
+  document.getElementById('pmForm').reset();
+  document.getElementById('pmForm').id.value = '';
+  document.getElementById('modal').style.display = 'flex';
+});
+window.openEdit = function (id) {
+  const m = methods.find((x) => x._id === id);
+  const form = document.getElementById('pmForm');
+  document.getElementById('modalTitle').textContent = 'Edit Payment Method';
+  form.id.value = m._id; form.name.value = m.name; form.account_name.value = m.account_name || '';
+  form.account_number.value = m.account_number || ''; form.instructions.value = m.instructions || '';
+  form.sort_order.value = m.sort_order; form.status.value = m.status;
+  document.getElementById('modal').style.display = 'flex';
+};
+window.del = async function (id) {
+  if (!confirm('Delete this payment method?')) return;
+  try { await api(`/admin/payment-methods/${id}`, { method: 'DELETE' }); toast('Deleted'); await load(); }
+  catch (err) { toast(err.message, 'error'); }
+};
+document.getElementById('closeModal').addEventListener('click', () => document.getElementById('modal').style.display = 'none');
+document.getElementById('pmForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = new FormData(e.target);
+  const body = Object.fromEntries(form);
+  const id = body.id; delete body.id;
+  try {
+    if (id) await api(`/admin/payment-methods/${id}`, { method: 'PUT', body });
+    else await api('/admin/payment-methods', { method: 'POST', body });
+    toast('Saved');
+    document.getElementById('modal').style.display = 'none';
+    await load();
+  } catch (err) { toast(err.message, 'error'); }
+});
+load().catch((err) => toast(err.message, 'error'));
+</script>
+<%- include('../partials/footer') %>

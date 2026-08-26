@@ -1,0 +1,41 @@
+<%- include('partials/header') %>
+
+<div class="app-layout">
+  <%- include('partials/dashboard-nav') %>
+  <main class="content">
+    <h2>Dashboard</h2>
+    <div class="stat-grid" id="statGrid">
+      <div class="stat-card accent"><div class="label">Balance</div><div class="value" id="statBalance">-</div></div>
+      <div class="stat-card"><div class="label">Total Orders</div><div class="value" id="statTotalOrders">-</div></div>
+      <div class="stat-card"><div class="label">Completed Orders</div><div class="value" id="statCompletedOrders">-</div></div>
+      <div class="stat-card"><div class="label">Pending Orders</div><div class="value" id="statPendingOrders">-</div></div>
+      <div class="stat-card"><div class="label">Total Spent</div><div class="value" id="statTotalSpent">-</div></div>
+    </div>
+    <div class="card">
+      <div class="flex-between">
+        <h3>Quick Actions</h3>
+      </div>
+      <div class="flex mt-16">
+        <a href="/neworder" class="btn">Place New Order</a>
+        <a href="/addfunds" class="btn btn-secondary">Add Funds</a>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(async () => {
+  try {
+    const d = await api('/dashboard');
+    document.getElementById('statBalance').textContent = money(d.balance);
+    document.getElementById('statTotalOrders').textContent = d.total_orders;
+    document.getElementById('statCompletedOrders').textContent = d.completed_orders;
+    document.getElementById('statPendingOrders').textContent = d.pending_orders;
+    document.getElementById('statTotalSpent').textContent = money(d.total_spent);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+})();
+</script>
+
+<%- include('partials/footer') %>
